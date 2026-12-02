@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="760" viewBox="0 0 1000 760">
+  <rect width="1000" height="760" fill="#fff"/>
+  <g fill="none" stroke="#212e36" stroke-width="13" stroke-linecap="square">
+    <path d="M120 100H198 M254 100H485 M547 100H732 M792 100H880 M120 100V650 M880 100V375 M880 431V650 M120 650H207 M269 650H553 M610 650H731 M793 650H880"/>
+  </g>
+  <g fill="none" stroke="#212e36" stroke-width="9" stroke-linecap="square">
+    <path d="M415 100V349 M661 100V349 M495 446V650 M665 446V650"/>
+    <path d="M120 349H276 M333 349H484 M541 349H742 M799 349H880"/>
+    <path d="M120 446H282 M339 446H535 M588 446H753 M810 446H880"/>
+  </g>
+  <g fill="none" stroke="#546d79" stroke-width="2">
+    <path d="M199 100H252 M487 100H546 M734 100H791 M208 650H268 M554 650H609 M733 650H792"/>
+    <path d="M199 96H252 M487 96H546 M734 96H791 M208 654H268 M554 654H609 M733 654H792"/>
+  </g>
+  <g fill="none" stroke="#72858b" stroke-width="1.6">
+    <path d="M279 349V293A55 55 0 0 1 334 349 M487 349V293A55 55 0 0 1 542 349 M745 349V293A55 55 0 0 1 800 349"/>
+    <path d="M284 446V502A55 55 0 0 0 340 446 M537 446V498A53 53 0 0 0 590 446 M755 446V502A56 56 0 0 0 811 446"/>
+    <path d="M880 377H825A55 55 0 0 0 880 432"/>
+  </g>
+  <g fill="#344853" text-anchor="middle" font-family="Arial,sans-serif" font-size="20" font-weight="600">
+    <text x="264" y="219">Bedroom 1</text>
+    <text x="535" y="219">Kitchen</text>
+    <text x="770" y="219">Dining room</text>
+    <text x="500" y="405">Hallway</text>
+    <text x="298" y="558">Living room</text>
+    <text x="576" y="558">Bathroom</text>
+    <text x="772" y="558">Bedroom 2</text>
+  </g>
+</svg>

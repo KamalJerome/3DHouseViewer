@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101820">
+  <meta name="description" content="Upload your floor plan and explore your house in an interactive 3D viewer.">
+  <title>House Viewer</title>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3 28 10v12l-12 7-12-7V10zM4 10l12 7 12-7M16 17v12M10 13.5l12-7" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <span>House<span class="brand-accent">Viewer</span></span>
+    </div>
+    <ol class="steps" aria-label="Progress">
+      <li data-step="upload" aria-current="step"><span>1</span> Upload</li>
+      <li data-step="review"><span>2</span> Review</li>
+      <li data-step="viewer"><span>3</span> Explore</li>
+    </ol>
+    <div class="header-actions">
+      <button type="button" class="quiet" id="replace-plan" hidden>Upload another plan</button>
+      <button type="button" class="quiet" id="edit-plan" hidden>Edit plan</button>
+    </div>
+  </header>
+
+  <main id="upload-screen" class="upload-screen">
+    <div class="upload-content">
+      <h1>See your floor plan in 3D.</h1>
+      <p>Upload a floor plan, review the layout, and walk through your home in the browser.</p>
+      <form id="upload-form">
+        <input id="plan-files" type="file" class="visually-hidden" accept=".png,.jpg,.jpeg,.webp,.svg,.pdf,.json,.avif,.bmp,.gif" multiple>
+        <label id="drop-zone" for="plan-files">
+          <svg width="29" height="29" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 2h6l5 5v14H6V3a1 1 0 0 1 1-1zm6 0v6h5M9 15h6m-3-3v6" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round"/></svg>
+          <strong>Drop your floor plan here</strong>
+          <span>PDF, PNG, JPG, WebP, SVG, or project JSON</span>
+          <span class="button primary" id="choose-plan">Choose files</span>
+        </label>
+        <p class="upload-feedback" id="upload-status" role="status" hidden></p>
+        <p class="upload-feedback error" id="upload-error" role="alert" hidden></p>
+      </form>
+      <div class="upload-meta">
+        <span>Plan files stay in your browser.</span>
+        <a id="sample-plan" href="./sample-floor-plan.svg" download="sample-floor-plan.svg">Download sample plan</a>
+      </div>
+    </div>
+    <figure class="blueprint" aria-hidden="true">
+      <canvas id="blueprint" width="1000" height="900"></canvas>
+      <figcaption><span>SCHEMATIC</span><span>RESIDENTIAL FLOOR PLAN</span></figcaption>
+    </figure>
+  </main>
+
+  <main id="review-screen" class="review-screen" hidden>
+    <section class="review-workspace" aria-label="Edit floor plan">
+      <div class="review-top">
+        <div>
+          <h1>Review your plan</h1>
+          <p id="review-summary"></p>
+        </div>
+        <button type="button" id="open-model" class="primary">Open 3D viewer</button>
+      </div>
+      <div class="review-toolbar" role="group" aria-label="Drawing tools">
+        <button type="button" data-tool="select" aria-pressed="true">Select</button>
+        <button type="button" data-tool="wall" aria-pressed="false">Wall</button>
+        <button type="button" data-tool="door" aria-pressed="false">Door</button>
+        <button type="button" data-tool="window" aria-pressed="false">Window</button>
+        <button type="button" data-tool="room" aria-pressed="false">Room</button>
+        <button type="button" data-tool="stair" aria-pressed="false">Stair</button>
+        <button type="button" data-tool="outline" aria-pressed="false">Outline</button>
+        <button type="button" data-tool="erase" aria-pressed="false">Erase</button>
+        <button type="button" id="undo" disabled>Undo</button>
+      </div>
+      <div class="planboard">
+        <canvas id="editor-canvas" aria-label="Plan overlay editor" tabindex="0"></canvas>
+      </div>
+      <div class="review-bottom">
+        <p id="tool-help" aria-live="polite"></p>
+        <label><input id="plan-image-toggle" type="checkbox" checked> Source image</label>
+      </div>
+      <p id="review-error" class="error" role="alert" hidden></p>
+    </section>
+    <aside class="review-details" aria-label="Plan settings">
+      <label>Project name<input id="project-name" maxlength="80" autocomplete="off"></label>
+      <div class="detail-title"><h2>Levels</h2><button type="button" id="add-floor" class="quiet">+ Add</button></div>
+      <div id="review-floors" class="floor-rows"></div>
+      <div id="level-order" class="level-order">
+        <button type="button" id="move-floor-up" class="quiet">Move earlier</button>
+        <button type="button" id="move-floor-down" class="quiet">Move later</button>
+        <button type="button" id="remove-floor" class="quiet">Remove</button>
+      </div>
+      <label>Level name<input id="floor-name" maxlength="80" autocomplete="off"></label>
+      <div class="field-pair">
+        <label>Width (m)<input id="floor-width" type="number" min="1" max="1000" step="0.01" placeholder="Approx."></label>
+        <label>Wall height (m)<input id="floor-height" type="number" min="2" max="15" step="0.1"></label>
+      </div>
+      <details>
+        <summary>Align levels</summary>
+        <div class="field-pair">
+          <label>Right (m)<input id="offset-x" type="number" step="0.1"></label>
+          <label>Front (m)<input id="offset-z" type="number" step="0.1"></label>
+        </div>
+      </details>
+      <label class="inline-field"><input id="roof-toggle" type="checkbox"> Add a roof terrace</label>
+      <section id="selection-fields" class="selection-fields" hidden></section>
+      <button type="button" id="retrace" class="quiet">Detect rooms from edited walls</button>
+      <button type="button" id="save-project" class="quiet">Download project</button>
+    </aside>
+  </main>
+
+  <main id="viewer-screen" class="viewer-screen" hidden data-view="exterior">
+    <div id="stage" aria-label="Interactive 3D view" tabindex="0"></div>
+    <div class="scene-title"><h1 id="scene-name"></h1><p id="scene-meta"></p></div>
+    <div class="view-actions" aria-label="View actions">
+      <button type="button" id="shot-btn" title="Save PNG" aria-label="Save PNG"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button type="button" id="ui-btn" title="Hide controls" aria-label="Hide controls" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" id="help-btn" aria-label="Help" aria-expanded="false">?</button>
+    </div>
+    <aside id="viewer-panel" class="viewer-panel" aria-label="Viewer controls">
+      <button type="button" class="sheet-handle" id="sheet-toggle" aria-expanded="false" aria-controls="viewer-more">Controls</button>
+      <div class="mode-grid" role="group" aria-label="View mode">
+        <button type="button" data-mode="exterior" aria-pressed="true">Exterior</button>
+        <button type="button" data-mode="dollhouse" aria-pressed="false">Dollhouse</button>
+        <button type="button" data-mode="plan" aria-pressed="false">Plan</button>
+        <button type="button" data-mode="walk" aria-pressed="false">Walk</button>
+      </div>
+      <div id="viewer-more">
+        <section><h2>Level</h2><div id="level-list" class="viewer-levels" role="group" aria-label="Level"></div></section>
+        <section><h2>Rooms</h2><div id="room-list" class="room-list"></div></section>
+        <section class="angle-section">
+          <h2>Angle</h2>
+          <div class="angle-grid" role="group" aria-label="Camera angle">
+            <button type="button" data-angle="front">Front</button>
+            <button type="button" data-angle="left">Left</button>
+            <button type="button" data-angle="back">Back</button>
+            <button type="button" data-angle="right">Right</button>
+            <button type="button" data-angle="top">Top</button>
+            <button type="button" data-angle="reset">Reset</button>
+          </div>
+        </section>
+        <section class="viewer-sliders">
+          <label for="wall-cut">Wall cut <output id="cut-value">Full house</output></label>
+          <input id="wall-cut" type="range" min="0.3" step="0.05">
+          <label for="sun">Sun <output id="sun-value">3:30 PM</output></label>
+          <input id="sun" type="range" min="7" max="18.5" value="15.5" step="0.25">
+        </section>
+        <section class="viewer-toggles">
+          <label><input id="show-labels" type="checkbox" checked> Room labels</label>
+          <label><input id="show-furniture" type="checkbox" checked> Furniture</label>
+          <label><input id="rotate" type="checkbox"> Auto-rotate</label>
+        </section>
+      </div>
+    </aside>
+    <section id="minimap-card" class="minimap-card" aria-label="Minimap">
+      <h2>Minimap</h2>
+      <div id="minimap"></div>
+    </section>
+    <section id="room-card" class="room-card" aria-live="polite" hidden>
+      <button type="button" class="card-close" id="close-room" aria-label="Close room information">×</button>
+      <h2 id="room-name"></h2>
+      <dl id="room-info"></dl>
+      <button type="button" class="primary" id="walk-room">Walk inside</button>
+    </section>
+    <section id="walk-hud" class="walk-hud" hidden>
+      <div class="walk-location"><strong id="walk-level"></strong><span id="walk-space"></span><button type="button" id="exit-walk">Exit walk</button></div>
+      <span class="crosshair" aria-hidden="true"></span>
+      <p>Drag to look · WASD or arrows to move · Shift to run · Double-click the floor to go there</p>
+      <div id="joystick" aria-label="Move joystick"><span></span></div>
+    </section>
+    <dialog id="help">
+      <button type="button" class="card-close" id="help-close" aria-label="Close help">×</button>
+      <h2>How to explore</h2>
+      <ul>
+        <li>Drag to orbit. Scroll or pinch to zoom. Right-drag or use two fingers to pan.</li>
+        <li>Choose a room from the list, its label, or the minimap to fly to it.</li>
+        <li>Drag to look in Walk. Use WASD, the arrow keys, or the touch joystick to move. Hold Shift to run.</li>
+        <li>Double-click a floor to go there. Drawn stairs connect levels.</li>
+        <li><kbd>1</kbd>–<kbd>4</kbd> switch views. <kbd>PgUp</kbd> and <kbd>PgDn</kbd> switch levels. <kbd>L</kbd>, <kbd>F</kbd>, and <kbd>R</kbd> toggle labels, furniture, and rotation. <kbd>Esc</kbd> goes back.</li>
+      </ul>
+    </dialog>
+    <div id="viewer-message" class="viewer-message" role="status" hidden></div>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
