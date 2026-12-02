@@ -1,21 +1,27 @@
 import { traceEnclosures } from './detect-plan.js';
-import { boundsOf, clamp, distance, inside, interpolate, makeRoom, projection, rectangle, ROOM_TYPES, segmentDistance } from './plan-geometry.js';
+import { boundsOf, clamp, distance, fillWallSpan, inside, interpolate, makeRoom, projection, rectangle, ROOM_TYPES, segmentDistance, trimWall } from './plan-geometry.js';
 import { draftBounds, floorName } from './plan-files.js';
 
 const el = id => document.getElementById(id);
+const ZOOM_LEVELS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8];
+const FIT_ZOOM = ZOOM_LEVELS.indexOf(1);
+const MIN_WALL_LENGTH = 0.021;
 const tips = {
   select: 'Select a room, wall, opening, or staircase to edit it.',
-  wall: 'Drag between the ends of a wall. Hold Shift to snap to an axis.',
+  wall: 'Drag to draw a wall segment or fill part of an opening. Hold Shift to keep the line level or vertical.',
+  trim: 'Drag along a wall to remove just that section.',
   door: 'Drag along a wall to set the width of a door opening.',
   window: 'Drag along a wall to set the width of a window opening.',
   room: 'Drag across a room to add a rectangular area. Choose its name and type after drawing.',
   stair: 'Drag from the bottom to the top of the stair. The stair leads to the next level.',
   outline: 'Click the corners of the floor outline. Press Enter or double-click to finish.',
   erase: 'Click a wall, opening, room, or stair to remove it.',
+  pan: 'Drag to move around the plan.',
 };
 
 export class Editor {
   constructor() {
+    this.board = el('planboard');
     this.canvas = el('editor-canvas');
     this.context = this.canvas.getContext('2d');
     this.history = new WeakMap();
@@ -24,7 +30,9 @@ export class Editor {
     this.outline = [];
     this.selection = null;
     this.showSource = true;
+    this.zoomIndex = FIT_ZOOM;
     this.bind();
+    new ResizeObserver(() => this.sizePlan()).observe(this.board, { box: 'border-box' });
   }
 
   get floor() { return this.draft.floors[this.index]; }
@@ -59,9 +67,13 @@ export class Editor {
     document.querySelectorAll('[data-tool]').forEach(button => button.addEventListener('click', () => {
       this.tool = button.dataset.tool;
       this.outline = [];
+      this.drag = null;
       this.refreshTool();
       this.draw();
     }));
+    el('plan-zoom-out').addEventListener('click', () => this.setZoom(this.zoomIndex - 1));
+    el('plan-zoom-in').addEventListener('click', () => this.setZoom(this.zoomIndex + 1));
+    el('plan-zoom-fit').addEventListener('click', () => this.setZoom(FIT_ZOOM, false));
     el('plan-image-toggle').addEventListener('change', event => {
       this.showSource = event.target.checked;
       this.draw();
@@ -103,7 +115,13 @@ export class Editor {
     this.canvas.addEventListener('pointerdown', event => this.start(event));
     this.canvas.addEventListener('pointermove', event => this.move(event));
     this.canvas.addEventListener('pointerup', event => this.finish(event));
-    this.canvas.addEventListener('pointercancel', () => { this.drag = null; this.draw(); });
+    const cancelDrag = event => {
+      if (this.drag?.pointerId !== event.pointerId) return;
+      this.drag = null;
+      this.draw();
+    };
+    this.canvas.addEventListener('pointercancel', cancelDrag);
+    this.canvas.addEventListener('lostpointercapture', cancelDrag);
     this.canvas.addEventListener('dblclick', () => { if (this.tool === 'outline') this.finishOutline(); });
     this.canvas.addEventListener('keydown', event => {
       if (event.key === 'Enter' && this.tool === 'outline') this.finishOutline();
@@ -147,9 +165,11 @@ export class Editor {
 
   render() {
     const floor = this.floor;
+    const sameFloor = floor === this.renderedFloor;
+    this.renderedFloor = floor;
     this.canvas.width = floor.imageWidth;
     this.canvas.height = floor.imageHeight;
-    this.canvas.style.aspectRatio = `${floor.imageWidth} / ${floor.imageHeight}`;
+    this.setZoom(sameFloor ? this.zoomIndex : FIT_ZOOM, sameFloor);
     el('project-name').value = this.draft.name;
     el('floor-name').value = floor.name;
     el('floor-width').value = floor.width == null ? '' : Number(floor.width.toFixed(3));
@@ -166,7 +186,37 @@ export class Editor {
 
   refreshTool() {
     for (const button of document.querySelectorAll('[data-tool]')) button.setAttribute('aria-pressed', String(button.dataset.tool === this.tool));
+    this.board.dataset.tool = this.tool;
     el('tool-help').textContent = tips[this.tool];
+  }
+
+  setZoom(index, keepCenter = true) {
+    this.zoomIndex = clamp(index, 0, ZOOM_LEVELS.length - 1);
+    el('plan-zoom-value').value = `${ZOOM_LEVELS[this.zoomIndex] * 100}%`;
+    el('plan-zoom-out').disabled = this.zoomIndex === 0;
+    el('plan-zoom-in').disabled = this.zoomIndex === ZOOM_LEVELS.length - 1;
+    this.sizePlan(keepCenter);
+  }
+
+  sizePlan(keepCenter = true) {
+    const board = this.board;
+    if (!this.draft || !board.clientWidth || !board.clientHeight) return;
+    const { width, height } = this.canvas;
+    const bounds = board.getBoundingClientRect();
+    const center = () => [bounds.left + board.clientLeft + board.clientWidth / 2,
+      bounds.top + board.clientTop + board.clientHeight / 2];
+    const [x, y] = center();
+    const anchor = keepCenter ? this.point({ clientX: x, clientY: y }) : [width / 2, height / 2];
+    const sheetStyle = getComputedStyle(this.canvas.parentElement);
+    const availableWidth = board.clientWidth - 2 * parseFloat(sheetStyle.paddingLeft);
+    const availableHeight = board.offsetHeight - 2 * board.clientTop - 2 * parseFloat(sheetStyle.paddingTop);
+    const scale = Math.max(0.01, Math.min(1, availableWidth / width, availableHeight / height)) * ZOOM_LEVELS[this.zoomIndex];
+    this.canvas.style.width = `${width * scale}px`;
+    this.canvas.style.height = `${height * scale}px`;
+    const rect = this.canvas.getBoundingClientRect();
+    const [cx, cy] = center();
+    board.scrollLeft += rect.left + clamp(anchor[0], 0, width) * rect.width / width - cx;
+    board.scrollTop += rect.top + clamp(anchor[1], 0, height) * rect.height / height - cy;
   }
 
   refreshCounts() {
@@ -233,9 +283,10 @@ export class Editor {
     }, null)?.wall;
   }
 
-  snapPoint(point) {
-    const wall = this.closestWall(point);
-    return wall ? interpolate(wall.a, wall.b, projection(point, wall.a, wall.b)) : point;
+  snapPoint(point, wall = this.closestWall(point)) {
+    if (!wall) return point;
+    const endpoint = distance(point, wall.a) < distance(point, wall.b) ? wall.a : wall.b;
+    return distance(point, endpoint) <= this.tolerance ? endpoint : interpolate(wall.a, wall.b, projection(point, wall.a, wall.b));
   }
 
   pick(point) {
@@ -252,79 +303,124 @@ export class Editor {
   }
 
   start(event) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || this.drag) return;
     const point = this.point(event);
+    const { pointerId } = event;
+    const tool = this.tool;
     el('review-error').hidden = true;
     this.canvas.focus({ preventScroll: true });
-    if (this.tool === 'select' || this.tool === 'erase') {
+    if (tool === 'select' || tool === 'erase') {
       this.selection = this.pick(point);
-      if (this.tool === 'erase') this.deleteSelection();
+      if (tool === 'erase') this.deleteSelection();
       else this.updateSelection();
       return;
     }
-    if (this.tool === 'outline') {
+    if (tool === 'outline') {
       if (!this.outline.length || distance(point, this.outline.at(-1)) > this.tolerance) this.outline.push(point);
       this.draw();
       return;
     }
-    const wall = ['door', 'window'].includes(this.tool) ? this.closestWall(point) : null;
-    if (['door', 'window'].includes(this.tool) && !wall) {
-      this.error('Start the opening on a wall.');
-      return;
+    if (tool === 'pan') {
+      this.drag = { tool, pointerId, x: event.clientX, y: event.clientY, left: this.board.scrollLeft, top: this.board.scrollTop };
+    } else {
+      const needsWall = ['door', 'window', 'trim'].includes(tool);
+      const wall = needsWall || tool === 'wall' ? this.closestWall(point) : null;
+      if (needsWall && !wall) {
+        this.error(tool === 'trim' ? 'Start the trim on a wall.' : 'Start the opening on a wall.');
+        return;
+      }
+      const start = tool === 'wall' ? this.snapPoint(point, wall) : point;
+      this.drag = { tool, pointerId, a: start, b: start, wall };
     }
-    const start = this.tool === 'wall' ? this.snapPoint(point) : point;
-    this.drag = { a: start, b: start, wall };
-    this.canvas.setPointerCapture(event.pointerId);
+    this.canvas.setPointerCapture(pointerId);
   }
 
   move(event) {
-    if (!this.drag) return;
+    const drag = this.drag;
+    if (drag?.pointerId !== event.pointerId) return;
+    if (drag.tool === 'pan') {
+      this.board.scrollLeft = drag.left + drag.x - event.clientX;
+      this.board.scrollTop = drag.top + drag.y - event.clientY;
+      return;
+    }
     let point = this.point(event);
-    if (this.tool === 'wall') {
-      const { a } = this.drag;
+    if (drag.tool === 'wall') {
+      const { a } = drag;
       if (event.shiftKey) {
         point = Math.abs(point[0] - a[0]) > Math.abs(point[1] - a[1]) ? [point[0], a[1]] : [a[0], point[1]];
       } else point = this.snapPoint(point);
     }
-    this.drag.b = point;
+    drag.b = point;
     this.draw();
   }
 
-  finish(event) {
-    if (!this.drag) return;
-    this.move(event);
-    const { a, b, wall } = this.drag;
-    this.drag = null;
-    if (distance(a, b) < this.tolerance * 0.65) { this.draw(); return; }
-    if (wall) {
-      const [from, to] = [projection(a, wall.a, wall.b), projection(b, wall.a, wall.b)].sort((x, y) => x - y);
-      if ((to - from) * distance(wall.a, wall.b) * this.ratio < 0.2) {
-        this.error('Drag farther along the wall to set the opening.');
-        this.draw();
-        return;
-      }
+  commitWall(a, b, wall) {
+    const ratio = this.ratio;
+    if (distance(a, b) * ratio < MIN_WALL_LENGTH) return;
+    const aligned = wall && Math.abs(
+      (wall.b[0] - wall.a[0]) * (b[1] - a[1]) - (wall.b[1] - wall.a[1]) * (b[0] - a[0]),
+    ) / distance(wall.a, wall.b) < 0.0001;
+    let start = a;
+    let openings;
+    if (aligned) {
+      const endOnWall = projection(b, wall.a, wall.b);
+      const [from, to] = [projection(a, wall.a, wall.b), endOnWall].sort((x, y) => x - y);
       if (wall.openings.some(opening => from < opening.to && to > opening.from)) {
-        this.error('Remove the overlapping opening first.');
-        this.draw();
-        return;
+        openings = fillWallSpan(wall, from, to);
       }
-      this.remember();
-      const item = { from, to, type: this.tool };
-      wall.openings.push(item);
-      this.selection = { kind: 'openings', item, wall };
-    } else if (this.tool === 'wall') {
-      this.remember();
-      const item = { a, b, thickness: 0.18 / this.ratio, openings: [] };
+      start = interpolate(wall.a, wall.b, endOnWall);
+    }
+    const addsWall = distance(start, b) * ratio >= MIN_WALL_LENGTH;
+    if (openings || addsWall) this.remember();
+    if (openings) wall.openings = openings;
+    if (addsWall) {
+      const properties = aligned ? wall : { thickness: 0.18 / ratio };
+      const item = { ...properties, a: start, b, openings: [] };
       this.floor.walls.push(item);
       this.selection = { kind: 'walls', item };
-    } else if (this.tool === 'room') {
+    } else if (aligned) this.selection = { kind: 'walls', item: wall };
+  }
+
+  finish(event) {
+    if (this.drag?.pointerId !== event.pointerId) return;
+    this.move(event);
+    const { a, b, wall, tool } = this.drag;
+    this.drag = null;
+    if (tool === 'pan') return;
+    if (distance(a, b) < this.tolerance * 0.65) { this.draw(); return; }
+    if (tool === 'wall') this.commitWall(a, b, wall);
+    else if (wall) {
+      const [from, to] = [projection(a, wall.a, wall.b), projection(b, wall.a, wall.b)].sort((x, y) => x - y);
+      const span = (to - from) * distance(wall.a, wall.b);
+      if (tool === 'trim') {
+        if (span * this.ratio < MIN_WALL_LENGTH) { this.draw(); return; }
+        this.remember();
+        this.floor.walls.splice(this.floor.walls.indexOf(wall), 1, ...trimWall(wall, from, to, MIN_WALL_LENGTH / this.ratio));
+        this.selection = null;
+      } else {
+        if (span * this.ratio < 0.2) {
+          this.error('Drag farther along the wall to set the opening.');
+          this.draw();
+          return;
+        }
+        if (wall.openings.some(opening => from < opening.to && to > opening.from)) {
+          this.error('Remove the overlapping opening first.');
+          this.draw();
+          return;
+        }
+        this.remember();
+        const item = { from, to, type: tool };
+        wall.openings.push(item);
+        this.selection = { kind: 'openings', item, wall };
+      }
+    } else if (tool === 'room') {
       const bounds = boundsOf([a, b]);
       if (Math.min(bounds.right - bounds.left, bounds.bottom - bounds.top) < this.tolerance) { this.draw(); return; }
       this.remember();
       const item = makeRoom(`Room ${this.floor.rooms.length + 1}`, rectangle(bounds), interpolate(a, b, 0.5));
       this.floor.rooms.push(item);
       this.selection = { kind: 'rooms', item };
-    } else if (this.tool === 'stair') {
+    } else if (tool === 'stair') {
       if (distance(a, b) * this.ratio < 0.5) { this.error('Draw a longer stair run.'); this.draw(); return; }
       this.remember();
       const item = { a, b, width: 1.05 / this.ratio };
@@ -442,7 +538,7 @@ export class Editor {
       c.strokeText(room.name, ...room.anchor, size * 0.24);
       c.fillStyle = '#20433f'; c.fillText(room.name, ...room.anchor, size * 0.24);
     }
-    c.lineCap = 'round';
+    c.lineCap = 'butt';
     for (const wall of floor.walls) {
       line(wall.a, wall.b, wall === selected ? '#ca5d21' : '#304d65c7', Math.max(strokes * 2, wall.thickness * 0.7));
       for (const opening of wall.openings) {
@@ -450,6 +546,7 @@ export class Editor {
           opening === selected ? '#b03e1d' : opening.type === 'door' ? '#f3a36b' : '#62c6da', Math.max(strokes * 2.3, wall.thickness * 0.77));
       }
     }
+    c.lineCap = 'round';
     for (const stair of floor.stairs) {
       line(stair.a, stair.b, stair === selected ? '#b26232' : '#8466b6', strokes * 3);
       c.fillStyle = '#704b9b';
@@ -461,10 +558,19 @@ export class Editor {
         c.fillStyle = '#d2682a'; c.beginPath(); c.arc(...p, strokes * 2, 0, Math.PI * 2); c.fill();
       }
     }
-    if (this.drag) {
-      const { a, b, wall } = this.drag;
-      if (this.tool === 'room') shape(rectangle(boundsOf([a, b])), '#d2682a', '#d2682a27');
-      else if (wall) line(interpolate(wall.a, wall.b, projection(a, wall.a, wall.b)),
+    if (this.drag && this.drag.tool !== 'pan') {
+      const { a, b, tool, wall } = this.drag;
+      if (tool === 'room') shape(rectangle(boundsOf([a, b])), '#d2682a', '#d2682a27');
+      else if (tool === 'wall' || tool === 'trim') {
+        const ends = tool === 'trim' ? [a, b].map(point => interpolate(wall.a, wall.b, projection(point, wall.a, wall.b))) : [a, b];
+        const color = tool === 'trim' ? '#ab3727' : '#e37937';
+        const width = tool === 'trim' ? Math.max(wall.thickness * 0.7, strokes * 3) : strokes * 3;
+        c.lineCap = 'butt';
+        line(...ends, color, width);
+        for (const point of ends) {
+          c.fillStyle = color; c.beginPath(); c.arc(...point, this.tolerance * 0.42, 0, Math.PI * 2); c.fill();
+        }
+      } else if (wall) line(interpolate(wall.a, wall.b, projection(a, wall.a, wall.b)),
         interpolate(wall.a, wall.b, projection(b, wall.a, wall.b)), '#e37937', strokes * 4);
       else line(a, b, '#e37937', strokes * 3);
     }

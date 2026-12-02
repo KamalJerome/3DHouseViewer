@@ -59,19 +59,31 @@
         </div>
         <button type="button" id="open-model" class="primary">Open 3D viewer</button>
       </div>
-      <div class="review-toolbar" role="group" aria-label="Drawing tools">
-        <button type="button" data-tool="select" aria-pressed="true">Select</button>
-        <button type="button" data-tool="wall" aria-pressed="false">Wall</button>
-        <button type="button" data-tool="door" aria-pressed="false">Door</button>
-        <button type="button" data-tool="window" aria-pressed="false">Window</button>
-        <button type="button" data-tool="room" aria-pressed="false">Room</button>
-        <button type="button" data-tool="stair" aria-pressed="false">Stair</button>
-        <button type="button" data-tool="outline" aria-pressed="false">Outline</button>
-        <button type="button" data-tool="erase" aria-pressed="false">Erase</button>
-        <button type="button" id="undo" disabled>Undo</button>
+      <div class="review-tools">
+        <div class="review-toolbar" role="group" aria-label="Drawing tools">
+          <button type="button" data-tool="select" aria-pressed="true">Select</button>
+          <button type="button" data-tool="wall" aria-pressed="false">Draw wall</button>
+          <button type="button" data-tool="trim" aria-pressed="false">Trim wall</button>
+          <button type="button" data-tool="door" aria-pressed="false">Door</button>
+          <button type="button" data-tool="window" aria-pressed="false">Window</button>
+          <button type="button" data-tool="room" aria-pressed="false">Room</button>
+          <button type="button" data-tool="stair" aria-pressed="false">Stair</button>
+          <button type="button" data-tool="outline" aria-pressed="false">Outline</button>
+          <button type="button" data-tool="erase" aria-pressed="false">Erase</button>
+          <button type="button" id="undo" disabled>Undo</button>
+        </div>
+        <div class="plan-zoom" role="group" aria-label="Plan navigation">
+          <button type="button" data-tool="pan" aria-pressed="false">Pan</button>
+          <button type="button" id="plan-zoom-out" aria-label="Zoom out">−</button>
+          <output id="plan-zoom-value" aria-label="Plan zoom">100%</output>
+          <button type="button" id="plan-zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="plan-zoom-fit" aria-label="Fit plan to workspace">Fit</button>
+        </div>
       </div>
-      <div class="planboard">
-        <canvas id="editor-canvas" aria-label="Plan overlay editor" tabindex="0"></canvas>
+      <div id="planboard" class="planboard">
+        <div class="planboard-sheet">
+          <canvas id="editor-canvas" aria-label="Plan overlay editor" tabindex="0"></canvas>
+        </div>
       </div>
       <div class="review-bottom">
         <p id="tool-help" aria-live="polite"></p>

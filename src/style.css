@@ -98,18 +98,24 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .review-top h1 { font-size: clamp(1.45rem, 2.3vw, 2.1rem); letter-spacing: -0.04em; }
 .review-top p { color: var(--muted); font-size: 0.875rem; margin-top: 2px; }
 .review-top button { flex-shrink: 0; }
-.review-toolbar { display: flex; flex-wrap: wrap; gap: 6px; }
-.review-toolbar button { min-height: 34px; padding: 5px 13px; }
-.review-toolbar #undo { margin-inline-start: auto; }
+.review-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.review-toolbar, .plan-zoom { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.review-tools button { min-height: 34px; padding: 5px 10px; }
+.plan-zoom { flex-wrap: nowrap; }
+.plan-zoom output { min-width: 3.2em; text-align: center; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+#plan-zoom-out, #plan-zoom-in { min-width: 34px; font-size: 1rem; }
 .planboard {
-  display: grid; padding: 14px; place-items: center; background: #27323a;
-  border: 1px solid #c6d8e02d; border-radius: 12px; overflow: hidden; min-height: 270px;
+  flex: none; height: max(270px, calc(100svh - 288px)); background: #27323a;
+  border: 1px solid #c6d8e02d; border-radius: 12px; overflow: auto;
+  scrollbar-gutter: stable both-edges; scrollbar-width: thin; scrollbar-color: #7b919e #27323a;
   background-image: radial-gradient(#8dada237 1px, transparent 1px); background-size: 14px 14px;
 }
+.planboard-sheet { display: grid; place-items: center; min-width: 100%; min-height: 100%; width: max-content; padding: 12px; }
 #editor-canvas {
-  display: block; max-width: 100%; max-height: max(250px, calc(100svh - 268px)); width: auto; height: auto;
-  box-shadow: 0 5px 27px #0006; object-fit: contain; touch-action: none; cursor: crosshair;
+  display: block; box-shadow: 0 5px 27px #0006; touch-action: none; cursor: crosshair;
 }
+.planboard[data-tool="pan"] #editor-canvas { cursor: grab; }
+.planboard[data-tool="pan"] #editor-canvas:active { cursor: grabbing; }
 .review-bottom { display: flex; gap: 15px; justify-content: space-between; align-items: flex-start; font-size: 0.875rem; color: var(--muted); }
 .review-bottom label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .review-details { background: #172128; border-left: 1px solid var(--line); padding: 22px 19px; display: flex; flex-direction: column; gap: 14px; align-self: stretch; }
@@ -253,11 +259,10 @@ kbd { border: 1px solid #ffffff45; border-radius: 4px; color: var(--text); paddi
   .review-top h1 { font-size: 1.48rem; }
   .review-top p { font-size: 0.76rem; }
   .review-top button { font-size: 0.78rem; }
-  .review-toolbar { gap: 4px; }
-  .review-toolbar button { padding-inline: 8px; }
-  .review-toolbar #undo { margin-inline-start: 0; }
-  .planboard { min-height: 128px; padding: 6px; }
-  #editor-canvas { max-height: none; }
+  .review-toolbar, .plan-zoom { gap: 4px; }
+  .review-tools button { padding-inline: 8px; }
+  .planboard { height: clamp(205px, 48svh, 490px); }
+  .planboard-sheet { padding: 6px; }
   .review-bottom { font-size: 0.78rem; }
   .review-details { border-left: 0; border-top: 1px solid var(--line); }
   #stage { inset: 0 0 87px; }

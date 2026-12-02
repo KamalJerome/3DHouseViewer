@@ -80,6 +80,29 @@ export function roomKind(text) {
   return rules.find(([, pattern]) => pattern.test(text))?.[0] ?? 'room';
 }
 
+function remainingSpans(start, end, from, to) {
+  return [[start, Math.min(end, from)], [Math.max(start, to), end]].filter(([a, b]) => b > a);
+}
+
+export function trimWall(wall, from, to, minimumLength) {
+  const length = distance(wall.a, wall.b);
+  return remainingSpans(0, 1, from, to)
+    .filter(([start, end]) => (end - start) * length >= minimumLength)
+    .map(([start, end]) => {
+      const span = end - start;
+      const openings = wall.openings.flatMap(opening => {
+        const left = Math.max(start, opening.from), right = Math.min(end, opening.to);
+        return left < right ? [{ ...opening, from: (left - start) / span, to: (right - start) / span }] : [];
+      });
+      return { ...wall, a: interpolate(wall.a, wall.b, start), b: interpolate(wall.a, wall.b, end), openings };
+    });
+}
+
+export function fillWallSpan(wall, from, to) {
+  return wall.openings.flatMap(opening => remainingSpans(opening.from, opening.to, from, to)
+    .map(([left, right]) => ({ ...opening, from: left, to: right })));
+}
+
 export function solidParts(wall, minGap = 0) {
   const parts = [];
   let start = 0;

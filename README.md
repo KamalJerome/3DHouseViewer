@@ -19,8 +19,9 @@ The [GitHub Pages workflow](.github/workflows/pages.yml) builds the site on push
 1. Upload PNG, JPG, WebP, SVG, PDF, or a previously exported project JSON. Use [the sample floor plan](public/sample-floor-plan.svg) to try the flow.
 2. Review the wall, opening, and room overlay. Images each become a level. PDF pages each become a level. Use **Add**, **Remove**, and the order controls to assemble only the relevant levels.
 3. Enter the horizontal width and wall height in metres. Levels are centred by default. Use **Align levels** to position one level relative to the next. An unspecified width is estimated from the ground-floor width, which defaults to 12 m. Wall height defaults to 2.8 m.
-4. Draw or edit **Walls**, **Doors**, **Windows**, **Rooms**, **Stairs**, and the floor **Outline**. Start a door or window on a wall and drag along it. Stairs run from the bottom endpoint to the top endpoint on the next level, so check where both ends land in the plans.
-5. Choose **Open 3D viewer**. Use **Download project** to save the reviewed geometry and settings for later editing.
+4. Use **+**, **−**, and **Fit** to resize the plan. Choose **Pan** to drag the zoomed workspace. Use **Draw wall** to add a segment or fill part of an opening. With **Trim wall**, drag along the section to remove. **Erase** removes a whole item, and **Undo** restores the last edit.
+5. Place doors and windows by dragging along a wall. You can also edit rooms, stairs, and the floor outline. Stairs run from the bottom endpoint to the top endpoint on the next level, so check where both ends land in the plans.
+6. Choose **Open 3D viewer**. Use **Download project** to save the reviewed geometry and settings for later editing.
 
 The browser detects straight horizontal and vertical strokes, guesses openings, and segments enclosed rooms. It reads text from supported SVG/PDF content and uses local English OCR for image labels. Clear, upright drawings with distinct wall strokes work best. Trace diagonal walls, missing lines, and unclear openings in the editor. The plan supplies the horizontal layout. Furniture, finishes, facade, wall heights, the roof, and sun direction use editable parameters or generic defaults where those details are unspecified. Exterior dimensions and room areas depend on the reviewed outline, scale, and wall placement.
 
